@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -100,6 +101,7 @@ class DownloadTest {
         assertComplete(d, "nhan");
         assertEquals(3, d.status().bytesBySource().size(), d.status().toString());
         assertEquals(data.length, total(d), "mảnh tải trùng không được đếm hai lần");
+        assertEquals(d.status().bytesBySource().keySet(), new HashSet<>(List.of(d.pieceSources())), "bản đồ mảnh khớp với số byte từng máy");
         assertEquals(1, target.list().size(), "tải xong thì tự chia sẻ lại");
     }
 
@@ -232,6 +234,8 @@ class DownloadTest {
         d.start();
         assertComplete(d, "nhan");
         assertTrue(total(d) <= data.length - kept, "tải lại " + total(d) + " byte");
+        long before = List.of(d.pieceSources()).stream().filter(Download.BEFORE::equals).count();
+        assertTrue(before >= 4 && before < m.pieces(), "số mảnh đã có từ trước: " + before);
     }
 
     @Test

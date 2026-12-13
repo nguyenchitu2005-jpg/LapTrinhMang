@@ -28,6 +28,9 @@ public final class Download {
     public record Status(String name, long size, long done, State state, Map<String, Long> bytesBySource,
                          String error, double speed, double seconds) {}
 
+    /** Nguồn của mảnh đã có trên đĩa trước khi mở chương trình. */
+    static final String BEFORE = "";
+
     private static final long SUPERVISE_MS = 2_000;
     private static final long ASK_HAVE_NS = TimeUnit.SECONDS.toNanos(5);
     private static final long SPEED_WINDOW_NS = TimeUnit.SECONDS.toNanos(5);
@@ -43,6 +46,7 @@ public final class Download {
     private String error;
     private Run run; // null khi không chạy
     private final Map<String, Long> bytesBySource = new TreeMap<>();
+    private final String[] pieceSources;
     private final Deque<long[]> recent = new ArrayDeque<>(); // {thời điểm, số byte} của các mảnh vừa xong
     private long startedAt;
     private long runBytes;
@@ -52,6 +56,7 @@ public final class Download {
         this.m = m;
         this.store = store;
         this.peers = peers;
+        this.pieceSources = new String[m.pieces()];
     }
 
     /** Hỏi lần lượt các máy để lấy manifest; báo lỗi nếu không máy nào có. */
@@ -120,6 +125,13 @@ public final class Download {
         State shown = run == null ? state : run.busy() || !recent.isEmpty() && now - recent.peekLast()[0] < 1_000_000_000L
                 ? State.RUNNING : State.WAITING;
         return new Status(m.name(), m.size(), bytes(done), shown, new TreeMap<>(bytesBySource), error, speed, elapsed);
+    }
+
+    /** Máy đã gửi từng mảnh: null nếu chưa có mảnh, BEFORE nếu có từ lần chạy trước. */
+    public synchronized String[] pieceSources() {
+        String[] copy = pieceSources.clone();
+        for (int i = done.nextSetBit(0); i >= 0; i = done.nextSetBit(i + 1)) if (copy[i] == null) copy[i] = BEFORE;
+        return copy;
     }
 
     private long bytes(BitSet pieces) {
@@ -336,7 +348,8 @@ public final class Download {
                     if (done.get(i)) return; // nguồn khác đã xong trước
                     done.set(i);
                     runBytes += data.length;
-                    bytesBySource.merge(label(peer), (long) data.length, Long::sum);
+                    pieceSources[i] = label(peer);
+                    bytesBySource.merge(pieceSources[i], (long) data.length, Long::sum);
                     recent.add(new long[] {System.nanoTime(), data.length});
                     if (done.cardinality() == m.pieces()) Download.this.notifyAll();
                 }

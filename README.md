@@ -4,6 +4,7 @@ Truyền tệp phân tán đa nguồn trong mạng LAN, tự phục hồi khi m�
 
 - Kế hoạch và phân công: [docs/KE_HOACH.md](docs/KE_HOACH.md)
 - Giao thức và chữ ký các lớp: [docs/GIAO_THUC.md](docs/GIAO_THUC.md)
+- Câu hỏi có thể gặp khi bảo vệ: [docs/CAU_HOI_BAO_VE.md](docs/CAU_HOI_BAO_VE.md)
 
 **Trạng thái:** đủ tính năng. Tự phát hiện máy, tải đa nguồn, phục hồi khi mất kết nối hoặc tắt đột ngột. Còn phải nghiệm thu trên 4 máy thật.
 
@@ -35,7 +36,7 @@ Thêm `-Dlanshare.uploadKBps=5000` trước `-jar` để giới hạn tốc đ�
 ## Cách dùng
 
 1. **Chia sẻ tệp…**: chọn một tệp. Tệp nằm nguyên chỗ cũ; nếu sửa hoặc xóa nó thì việc chia sẻ tự dừng.
-2. Trên máy khác, chọn tệp trong "Tệp trong mạng" rồi bấm **Tải** (hoặc bấm đúp). Chương trình tự lấy từ mọi máy có tệp.
+2. Trên máy khác, chọn tệp trong "Tệp trong mạng" rồi bấm **Tải** (hoặc bấm đúp). Chương trình tự lấy từ mọi máy có tệp. Bản đồ bên dưới tô màu mỗi mảnh theo máy đã gửi nó.
 3. Mất mạng, nguồn tắt hoặc chương trình bị tắt: không cần làm gì, lượt tải tự tiếp tục khi có thể. Tệp đã xong nằm trong thư mục `LanShare`.
 4. Không thấy máy kia: bấm **Thêm IP…**.
 

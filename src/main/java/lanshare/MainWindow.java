@@ -85,6 +85,7 @@ public final class MainWindow extends JFrame {
     private final JButton pause = new JButton("Tạm dừng");
     private final JButton resume = new JButton("Tiếp tục");
     private final JButton cancel = new JButton("Hủy tải");
+    private final PieceMap pieceMap = new PieceMap();
     private final JLabel message = new JLabel(" ");
 
     private List<Peer> shownPeers = List.of();
@@ -121,8 +122,11 @@ public final class MainWindow extends JFrame {
         JSplitPane top = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
                 titled("Máy đang online", new JTable(peerModel), null), titled("Tệp trong mạng", fileTable, null));
         top.setDividerLocation(280);
+        JPanel downloadFooter = new JPanel(new BorderLayout());
+        downloadFooter.add(pieceMap, BorderLayout.CENTER);
+        downloadFooter.add(row(pause, resume, cancel), BorderLayout.SOUTH);
         JSplitPane all = new JSplitPane(JSplitPane.VERTICAL_SPLIT, top,
-                titled("Lượt tải", downloadTable, row(pause, resume, cancel)));
+                titled("Lượt tải", downloadTable, downloadFooter));
         all.setDividerLocation(260);
         all.setResizeWeight(0.5);
 
@@ -336,6 +340,9 @@ public final class MainWindow extends JFrame {
             }
             if (justDone) background.execute(this::refreshFiles);
         }
+        Download shown = selectedDownload();
+        if (shown == null && !downloads.isEmpty()) shown = downloads.getLast(); // chưa chọn thì hiện lượt mới nhất
+        pieceMap.show(shown, shown == null ? new String[0] : shown.pieceSources());
         updateButtons();
     }
 

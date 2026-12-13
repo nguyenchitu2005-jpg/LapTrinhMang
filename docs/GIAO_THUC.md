@@ -108,6 +108,7 @@ class Download {
     void pause();
     void cancel() throws IOException;               // tệp đã tải xong thì được giữ nguyên
     Status status();
+    String[] pieceSources();                        // máy đã gửi từng mảnh, để vẽ bản đồ mảnh
 }
 ```
 
