@@ -5,7 +5,7 @@ Truyền tệp phân tán đa nguồn trong mạng LAN, tự phục hồi khi m�
 - Kế hoạch và phân công: [docs/KE_HOACH.md](docs/KE_HOACH.md)
 - Giao thức và chữ ký các lớp: [docs/GIAO_THUC.md](docs/GIAO_THUC.md)
 
-**Trạng thái:** tuần 2. Các máy tự thấy nhau, chia sẻ tệp và thấy danh sách tệp của nhau. Chưa có nút Tải (tuần 3).
+**Trạng thái:** đủ tính năng. Tự phát hiện máy, tải đa nguồn, phục hồi khi mất kết nối hoặc tắt đột ngột. Còn phải nghiệm thu trên 4 máy thật.
 
 ## Build
 
@@ -32,18 +32,23 @@ Thêm `-Dlanshare.uploadKBps=5000` trước `-jar` để giới hạn tốc đ�
 
 **Mọi máy cùng LAN đều xem và tải được tệp bạn chia sẻ.**
 
-## Kiểm tra tuần 2 trên hai máy thật
+## Cách dùng
 
-1. Mở tường lửa (mục dưới) và chạy chương trình trên cả hai máy: phải thấy nhau trong 5 giây. Nếu không, bấm **Thêm IP**.
-2. Máy A chia sẻ một tệp: tệp phải hiện ở máy B.
-3. Trên máy B, chạy `jshell --class-path target/lanshare.jar` rồi dán đoạn sau, thay bằng IP của máy A. Kết quả đúng là `true`.
+1. **Chia sẻ tệp…**: chọn một tệp. Tệp nằm nguyên chỗ cũ; nếu sửa hoặc xóa nó thì việc chia sẻ tự dừng.
+2. Trên máy khác, chọn tệp trong "Tệp trong mạng" rồi bấm **Tải** (hoặc bấm đúp). Chương trình tự lấy từ mọi máy có tệp.
+3. Mất mạng, nguồn tắt hoặc chương trình bị tắt: không cần làm gì, lượt tải tự tiếp tục khi có thể. Tệp đã xong nằm trong thư mục `LanShare`.
+4. Không thấy máy kia: bấm **Thêm IP…**.
 
-```java
-import lanshare.*;
-var c = new PeerClient(new InetSocketAddress("192.168.1.20", 50506));
-var m = c.manifest(c.list().get(0).id());
-System.out.println(m.name() + ": " + m.verify(0, c.get(m, 0)));
+Thử trên nhiều máy và tập demo: [docs/KICH_BAN_THU.md](docs/KICH_BAN_THU.md).
+
+## Đo hiệu năng
+
 ```
+mvn test-compile
+java -cp "target/classes;target/test-classes" lanshare.Benchmark 100 5
+```
+
+Hai số cuối là cỡ tệp (MB) và số lần đo. Kết quả đã đo: [docs/so-lieu](docs/so-lieu).
 
 ## Mở tường lửa Windows
 

@@ -97,18 +97,28 @@ class PeerClient implements Closeable {             // mỗi luồng dùng một
     byte[] get(Manifest m, int i) throws IOException;        // null nếu NOT_FOUND
 }
 
-// TV4 (tuần 3)
+// TV4 (đã có)
 class Download {
     enum State { RUNNING, WAITING, PAUSED, DONE, FAILED }
-    record Status(String name, long size, long done, State state,
-                  Map<String, Long> bytesBySource, String error) {}
+    record Status(String name, long size, long done, State state, Map<String, Long> bytesBySource,
+                  String error, double speed, double seconds) {}
+    static Manifest findManifest(String id, Collection<Peer> peers) throws IOException;
     Download(Manifest m, Store store, Supplier<Collection<Peer>> peers);
-    void start();                                   // cũng dùng để tiếp tục sau khi tạm dừng
+    void start() throws IOException;                // cũng dùng để tiếp tục sau khi tạm dừng hoặc lỗi
     void pause();
-    void cancel() throws IOException;
+    void cancel() throws IOException;               // tệp đã tải xong thì được giữ nguyên
     Status status();
 }
 ```
+
+### Cách `Download` chạy
+
+- Một luồng giám sát cho mỗi lượt tải, nhịp 2 giây: peer nào online mà chưa có kết nối thì mở một `Worker`.
+- Mỗi `Worker` giữ một kết nối và lặp: hỏi `HAVE` (mỗi 5 giây) → chọn mảnh → `GET` → `Store.writePiece`.
+- Chọn mảnh hiếm nhất, bằng nhau thì ngẫu nhiên. Khi mọi mảnh còn thiếu đều đang được tải thì cho tải trùng, tối đa 2 nơi.
+- Lỗi mạng: trả mảnh về, nguồn đó được thử lại sau 1, 2, 4… tối đa 30 giây. Peer đã offline rồi online lại thì thử ngay.
+- Peer gửi sai hash 3 lần bị loại tới khi lượt tải được chạy lại.
+- Không giữ khóa của `Download` trong lúc chờ mạng hoặc ghi đĩa, vì giao diện gọi `status()` mỗi 500 ms.
 
 ### Tệp trong thư mục dữ liệu (chỉ `Store` đụng vào)
 

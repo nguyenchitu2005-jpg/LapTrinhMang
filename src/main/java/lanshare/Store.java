@@ -165,11 +165,15 @@ public final class Store implements Closeable {
     public synchronized Path finish(String id) throws IOException {
         Entry e = entries.get(id);
         if (e == null) throw new IOException("Lượt tải đã bị hủy");
+        RandomAccessFile file;
         synchronized (e) {
             if (e.part == null) return e.path;
             if (e.have.cardinality() != e.manifest.pieces()) throw new IOException("Tệp chưa đủ mảnh");
+            file = e.part;
+        }
+        file.getFD().sync(); // có thể mất vài giây, nên không giữ khóa Entry để vẫn phát được mảnh
+        synchronized (e) {
             Path part = partFile(id);
-            e.part.getFD().sync();
             e.part.close(); // Windows không cho đổi tên tệp đang mở
             try {
                 long mtime = mtime(part);
