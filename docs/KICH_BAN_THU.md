@@ -24,7 +24,7 @@ Dùng cho hai việc: nghiệm thu trên 4 máy thật và tập demo trước k
 | # | Thao tác | Phải thấy | Kết quả trên LAN |
 |---|---|---|---|
 | 1 | Mở chương trình trên 4 máy | D thấy 3 máy trong 5 giây | |
-| 2 | A, B, C bấm **Chia sẻ tệp…**; D chọn tệp, bấm **Tải** | "Số máy khác có" là 3; cột "Đã nhận từ từng máy" có cả 3 tên và cùng tăng; bản đồ mảnh có 3 màu xen kẽ | |
+| 2 | A, B, C bấm **Chia sẻ tệp…**; D chọn tệp, bấm **Tải** | "Số máy khác có" là 3; phía trên bản đồ mảnh có cả 3 tên, số MB cùng tăng; bản đồ có 3 màu xen kẽ | |
 | 3 | Khoảng 30%: tắt hẳn chương trình ở A | Tiến độ không dừng, tốc độ giảm còn khoảng 2/3 | |
 | 4 | Mở lại chương trình ở A | Số MB từ A tăng tiếp sau vài giây, không phải bấm gì | |
 | 5 | Tắt Wi-Fi của D trong 1 phút rồi bật lại | "Đang chờ nguồn" sau tối đa khoảng 10 giây, rồi tự tải tiếp | |

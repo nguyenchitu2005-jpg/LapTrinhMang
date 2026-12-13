@@ -375,7 +375,7 @@ public final class Download {
     }
 
     /** Thêm cổng khi khác mặc định, để phân biệt nhiều chương trình chạy trên cùng một máy. */
-    private static String label(Peer p) {
+    static String label(Peer p) {
         int port = p.address().getPort();
         return port == Protocol.TCP_PORT ? p.name() : p.name() + ":" + port;
     }

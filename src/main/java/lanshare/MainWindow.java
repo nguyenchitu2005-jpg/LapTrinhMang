@@ -1,10 +1,14 @@
 package lanshare;
 
 import java.awt.BorderLayout;
-import java.awt.Component;
-import java.awt.FlowLayout;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.GridLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.nio.file.Path;
@@ -23,7 +27,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -32,7 +35,6 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
@@ -44,9 +46,9 @@ import javax.swing.SwingWorker;
 import javax.swing.Timer;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.event.TableModelEvent;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
-import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableRowSorter;
 import lanshare.Download.State;
 import lanshare.Download.Status;
@@ -64,36 +66,30 @@ public final class MainWindow extends JFrame {
     private final ScheduledExecutorService background = Executors.newSingleThreadScheduledExecutor(
             Thread.ofPlatform().daemon().name("refresh").factory());
 
-    private final DefaultTableModel peerModel = model(new String[] {"Tên máy", "Địa chỉ"}, String.class, String.class);
     private final DefaultTableModel fileModel = model(new String[] {"Tên tệp", "Kích thước", "Số máy khác có", "Máy này có"},
             String.class, Long.class, Integer.class, Boolean.class);
     private final DefaultTableModel downloadModel = model(
-            new String[] {"Tên tệp", "Tiến độ", "Tốc độ", "Trạng thái", "Đã nhận từ từng máy"},
-            String.class, Integer.class, String.class, String.class, String.class);
-    private final JTable fileTable = new JTable(fileModel);
-    private final JTable downloadTable = new JTable(downloadModel) {
-        @Override
-        public String getToolTipText(MouseEvent e) { // cột hẹp thường cắt mất lỗi và danh sách nguồn
-            int row = rowAtPoint(e.getPoint());
-            int column = columnAtPoint(e.getPoint());
-            return row < 0 || column < 0 ? null : String.valueOf(getValueAt(row, column));
-        }
-    };
+            new String[] {"Tên tệp", "Tiến độ", "Tốc độ", "Trạng thái"},
+            String.class, Integer.class, String.class, String.class);
+    private final JTable fileTable = new Theme.Table(fileModel, "Chưa máy nào chia sẻ tệp.");
+    private final JTable downloadTable = new Theme.Table(downloadModel, "Chọn một tệp ở trên rồi bấm Tải.");
 
-    private final JButton get = new JButton("Tải");
-    private final JButton unshare = new JButton("Ngừng chia sẻ");
-    private final JButton pause = new JButton("Tạm dừng");
-    private final JButton resume = new JButton("Tiếp tục");
-    private final JButton cancel = new JButton("Hủy tải");
+    private final JButton get = new Theme.Button("Tải", Theme.Kind.PRIMARY);
+    private final JButton unshare = new Theme.Button("Ngừng chia sẻ", Theme.Kind.PLAIN);
+    private final JButton pause = new Theme.Button("Tạm dừng", Theme.Kind.PLAIN);
+    private final JButton resume = new Theme.Button("Tiếp tục", Theme.Kind.PRIMARY);
+    private final JButton cancel = new Theme.Button("Hủy tải", Theme.Kind.PLAIN);
     private final PieceMap pieceMap = new PieceMap();
+    private final PeerList peerList = new PeerList(pieceMap::color);
     private final JLabel message = new JLabel(" ");
 
     private List<Peer> shownPeers = List.of();
     private List<NetFile> shownFiles = List.of();
     private final List<Download> downloads = new ArrayList<>(); // cùng thứ tự với downloadModel
 
-    public MainWindow(String title, Store store, Discovery discovery) {
-        super(title);
+    /** Cổng được hiện ra để phân biệt nhiều cửa sổ trên một máy. */
+    public MainWindow(String machine, int port, Store store, Discovery discovery) {
+        super("LanShare - " + machine + " - cổng " + port);
         this.store = store;
         this.discovery = discovery;
 
@@ -110,34 +106,67 @@ public final class MainWindow extends JFrame {
         fileTable.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() == 2) get.doClick();
+                if (e.getClickCount() == 2 && get.isVisible()) get.doClick();
             }
         });
         downloadTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        downloadTable.getColumnModel().getColumn(1).setCellRenderer(new ProgressRenderer());
-        int[] widths = {180, 120, 80, 150, 520};
+        downloadTable.getColumnModel().getColumn(1).setCellRenderer(new Theme.ProgressCell());
+        downloadTable.getColumnModel().getColumn(3).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            protected void setValue(Object value) {
+                String text = value.toString();
+                setText(text);
+                setForeground(text.startsWith("Lỗi") ? Theme.DANGER : text.startsWith("Đang chờ") ? Theme.WARM
+                        : text.startsWith("Tạm dừng") ? Theme.MUTED : Theme.GOOD);
+            }
+        });
+        int[] widths = {260, 300, 110, 160};
         for (int i = 0; i < widths.length; i++) downloadTable.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
-        fileTable.getColumnModel().getColumn(0).setPreferredWidth(280);
+        int[] fileWidths = {260, 100, 130, 100};
+        for (int i = 0; i < fileWidths.length; i++) fileTable.getColumnModel().getColumn(i).setPreferredWidth(fileWidths[i]);
 
-        JSplitPane top = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
-                titled("Máy đang online", new JTable(peerModel), null), titled("Tệp trong mạng", fileTable, null));
-        top.setDividerLocation(280);
-        JPanel downloadFooter = new JPanel(new BorderLayout());
-        downloadFooter.add(pieceMap, BorderLayout.CENTER);
-        downloadFooter.add(row(pause, resume, cancel), BorderLayout.SOUTH);
-        JSplitPane all = new JSplitPane(JSplitPane.VERTICAL_SPLIT, top,
-                titled("Lượt tải", downloadTable, downloadFooter));
-        all.setDividerLocation(260);
-        all.setResizeWeight(0.5);
+        JButton share = new Theme.Button("Chia sẻ tệp…", Theme.Kind.PLAIN);
+        share.addActionListener(e -> chooseAndShare());
 
-        message.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
-        add(toolbar(sorter), BorderLayout.NORTH);
-        add(all, BorderLayout.CENTER);
-        add(message, BorderLayout.SOUTH);
-        setSize(1100, 620);
+        JScrollPane downloadScroll = Theme.scroll(downloadTable);
+        JPanel downloadsPanel = new JPanel(new BorderLayout(0, 14));
+        Runnable fit = () -> { // bảng cao vừa 1 đến 3 dòng, phần còn lại dành cho bản đồ mảnh
+            int rows = Math.clamp(downloadModel.getRowCount(), 1, 3);
+            downloadScroll.setPreferredSize(new Dimension(0,
+                    downloadTable.getTableHeader().getPreferredSize().height + rows * downloadTable.getRowHeight() + 2));
+            downloadsPanel.revalidate();
+        };
+        fit.run();
+        downloadModel.addTableModelListener(e -> {
+            if (e.getType() != TableModelEvent.UPDATE) fit.run();
+        });
+        downloadsPanel.setOpaque(false);
+        downloadsPanel.add(downloadScroll, BorderLayout.NORTH);
+        downloadsPanel.add(pieceMap, BorderLayout.CENTER);
+        JSplitPane main = Theme.split(
+                Theme.section("Tệp trong mạng", Theme.scroll(fileTable), filterField(sorter), share, unshare, get),
+                Theme.section("Lượt tải", downloadsPanel, pause, resume, cancel), 250);
+
+        message.setForeground(Theme.MUTED);
+        message.setOpaque(true);
+        message.setBackground(Color.WHITE);
+        message.setBorder(BorderFactory.createEmptyBorder(0, 24, 8, 24));
+        JPanel right = new JPanel(new BorderLayout());
+        right.add(main, BorderLayout.CENTER);
+        right.add(message, BorderLayout.SOUTH);
+        add(sidebar(machine, port), BorderLayout.WEST);
+        add(right, BorderLayout.CENTER);
+        setSize(1120, 700);
+        setMinimumSize(new Dimension(900, 600));
         setLocationRelativeTo(null);
         setDefaultCloseOperation(EXIT_ON_CLOSE);
 
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowOpened(WindowEvent e) {
+                fileTable.requestFocusInWindow(); // nếu không, nút đầu tiên sẽ có viền đậm như nút chính
+            }
+        });
         get.addActionListener(e -> downloadSelected());
         unshare.addActionListener(e -> unshareSelected());
         pause.addActionListener(e -> selectedDownload().pause());
@@ -161,15 +190,8 @@ public final class MainWindow extends JFrame {
         background.scheduleWithFixedDelay(this::refreshFiles, 0, 5, TimeUnit.SECONDS);
     }
 
-    private JComponent toolbar(TableRowSorter<DefaultTableModel> sorter) {
-        JButton share = new JButton("Chia sẻ tệp…");
-        share.addActionListener(e -> chooseAndShare());
-        JButton addIp = new JButton("Thêm IP…");
-        addIp.addActionListener(e -> askIp());
-
-        JTextField filter = new JTextField(18);
-        JLabel filterLabel = new JLabel("Lọc tên tệp:");
-        filterLabel.setLabelFor(filter);
+    private static JTextField filterField(TableRowSorter<DefaultTableModel> sorter) {
+        JTextField filter = new Theme.Field("Lọc theo tên tệp", 14);
         filter.getDocument().addDocumentListener(new DocumentListener() {
             private void apply() {
                 sorter.setRowFilter(RowFilter.regexFilter("(?iu)" + Pattern.quote(filter.getText().strip()), 0));
@@ -179,7 +201,7 @@ public final class MainWindow extends JFrame {
             @Override public void removeUpdate(DocumentEvent e) { apply(); }
             @Override public void changedUpdate(DocumentEvent e) { apply(); }
         });
-        return row(share, unshare, get, addIp, filterLabel, filter);
+        return filter;
     }
 
     // ---- Thao tác của người dùng ----
@@ -234,6 +256,7 @@ public final class MainWindow extends JFrame {
             }
             downloads.add(d);
             downloadModel.addRow(cells(d.status()));
+            downloadTable.setRowSelectionInterval(downloads.size() - 1, downloads.size() - 1); // để các nút dùng được ngay
             message.setText(" ");
             updateButtons();
         });
@@ -310,25 +333,51 @@ public final class MainWindow extends JFrame {
 
     private void updateButtons() {
         NetFile f = selectedFile();
-        get.setEnabled(f != null && !f.local());
-        unshare.setEnabled(f != null && f.local());
+        // Hai cặp nút này không bao giờ dùng cùng lúc, nên chỉ hiện một nút của mỗi cặp.
+        boolean local = f != null && f.local();
+        get.setVisible(!local);
+        get.setEnabled(f != null);
+        unshare.setVisible(local);
         Download d = selectedDownload();
         State state = d == null ? null : d.status().state();
-        pause.setEnabled(state == State.RUNNING || state == State.WAITING);
-        resume.setEnabled(state == State.PAUSED || state == State.FAILED);
-        cancel.setEnabled(state != null);
+        pause.setVisible(state == State.RUNNING || state == State.WAITING);
+        resume.setVisible(state == State.PAUSED || state == State.FAILED);
+        cancel.setVisible(state != null);
         cancel.setText(state == State.DONE ? "Bỏ khỏi danh sách" : "Hủy tải");
+    }
+
+    /** Cột bên trái: máy này ở trên, các máy khác ở dưới. */
+    private JComponent sidebar(String machine, int port) {
+        JButton addIp = new Theme.Button("Thêm IP…", Theme.Kind.ON_DARK);
+        addIp.addActionListener(e -> askIp());
+        JPanel top = new JPanel(new GridLayout(0, 1));
+        top.setOpaque(false);
+        top.add(Theme.label("Máy này", Font.PLAIN, 12f, Theme.ON_INK_MUTED));
+        top.add(Theme.label(machine, Font.BOLD, 17f, Color.WHITE));
+        top.add(Theme.label("cổng " + port, Font.PLAIN, 12f, Theme.ON_INK_MUTED));
+        top.add(new JLabel(" "));
+        top.add(Theme.label("Máy đang online", Font.BOLD, 14f, Color.WHITE));
+        JScrollPane peers = new JScrollPane(peerList, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        peers.setBorder(BorderFactory.createEmptyBorder());
+        peers.setOpaque(false);
+        peers.getViewport().setOpaque(false);
+        JPanel side = new JPanel(new BorderLayout(0, 10));
+        side.setBackground(Theme.INK);
+        side.setBorder(BorderFactory.createEmptyBorder(16, 20, 18, 16));
+        side.setPreferredSize(new Dimension(230, 0));
+        side.add(top, BorderLayout.NORTH);
+        side.add(peers, BorderLayout.CENTER);
+        side.add(addIp, BorderLayout.SOUTH);
+        return side;
     }
 
     private void showPeers() {
         List<Peer> peers = new ArrayList<>(discovery.peers());
         peers.sort(Comparator.comparing(Peer::name).thenComparing(p -> p.address().toString()));
-        if (peers.equals(shownPeers)) return; // không vẽ lại để giữ dòng đang chọn
+        if (peers.equals(shownPeers)) return;
         shownPeers = peers;
-        peerModel.setRowCount(0);
-        for (Peer p : peers) {
-            peerModel.addRow(new Object[] {p.name(), p.address().getAddress().getHostAddress() + ":" + p.address().getPort()});
-        }
+        peerList.show(peers);
     }
 
     private void showDownloads() {
@@ -342,7 +391,8 @@ public final class MainWindow extends JFrame {
         }
         Download shown = selectedDownload();
         if (shown == null && !downloads.isEmpty()) shown = downloads.getLast(); // chưa chọn thì hiện lượt mới nhất
-        pieceMap.show(shown, shown == null ? new String[0] : shown.pieceSources());
+        if (shown == null) pieceMap.show(new String[0], Map.of());
+        else pieceMap.show(shown.pieceSources(), shown.status().bytesBySource());
         updateButtons();
     }
 
@@ -407,9 +457,7 @@ public final class MainWindow extends JFrame {
             case FAILED -> "Lỗi: " + s.error();
         };
         String speed = s.state() == State.RUNNING || s.state() == State.DONE ? sizeText((long) s.speed()) + "/s" : "";
-        String sources = s.bytesBySource().entrySet().stream().map(e -> e.getKey() + " " + sizeText(e.getValue()))
-                .collect(Collectors.joining(", "));
-        return new Object[] {s.name(), percent, speed, state, sources};
+        return new Object[] {s.name(), percent, speed, state};
     }
 
     /** Chỉ nhận IPv4 dạng số, để không phải hỏi DNS trên luồng giao diện. */
@@ -432,34 +480,6 @@ public final class MainWindow extends JFrame {
 
     private void error(String text) {
         JOptionPane.showMessageDialog(this, text, "LanShare", JOptionPane.ERROR_MESSAGE);
-    }
-
-    private static final class ProgressRenderer extends JProgressBar implements TableCellRenderer {
-        ProgressRenderer() {
-            super(0, 100);
-            setStringPainted(true);
-        }
-
-        @Override
-        public Component getTableCellRendererComponent(JTable table, Object value, boolean selected, boolean focus,
-                                                       int row, int column) {
-            setValue((Integer) value);
-            return this;
-        }
-    }
-
-    private static JPanel row(Component... items) {
-        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        for (Component c : items) p.add(c);
-        return p;
-    }
-
-    private static JComponent titled(String title, JTable table, JComponent footer) {
-        JPanel p = new JPanel(new BorderLayout());
-        p.setBorder(BorderFactory.createTitledBorder(title));
-        p.add(new JScrollPane(table), BorderLayout.CENTER);
-        if (footer != null) p.add(footer, BorderLayout.SOUTH);
-        return p;
     }
 
     private static DefaultTableModel model(String[] columns, Class<?>... types) {

@@ -13,7 +13,7 @@ Mọi máy chạy cùng một chương trình, vừa phát vừa nhận. Máy m�
 **Thêm nguồn có luôn nhanh hơn không?**
 Không. Nhanh hơn khi từng nguồn chậm hơn đường nhận của máy tải, ví dụ Wi-Fi hoặc máy bận. Trên LAN dây, một nguồn có thể đã dùng hết băng thông của máy nhận. Khi đó lợi ích còn lại là chịu lỗi. Nói thẳng điều này, kèm điều kiện đo.
 
-## TV1: phát hiện máy và giao diện (`Discovery`, `App`, `MainWindow`, `PieceMap`)
+## TV1: phát hiện máy và giao diện (`Discovery`, `App`, `MainWindow`, `PeerList`, `PieceMap`, `Theme`)
 
 **Vì sao dùng UDP multicast mà không dùng TCP?**
 Chưa biết địa chỉ máy kia thì không mở được kết nối TCP. Một gói multicast tới mọi máy trong nhóm. Mất một gói không sao vì 3 giây sau có gói khác.
