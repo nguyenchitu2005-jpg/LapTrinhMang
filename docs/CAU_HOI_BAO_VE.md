@@ -1,6 +1,6 @@
 # Câu hỏi có thể gặp khi bảo vệ
 
-Mỗi người phải tự trả lời được phần mình phụ trách mà không nhìn giấy, và mở được đúng chỗ trong mã. Ba câu đầu cả nhóm đều phải trả lời được.
+Mỗi người phải tự trả lời được phần mình phụ trách mà không nhìn giấy, và mở được đúng chỗ trong mã. Bốn câu ở mục "Cả nhóm" thì ai cũng phải trả lời được.
 
 ## Cả nhóm
 
@@ -12,6 +12,19 @@ Mọi máy chạy cùng một chương trình, vừa phát vừa nhận. Máy m�
 
 **Thêm nguồn có luôn nhanh hơn không?**
 Không. Nhanh hơn khi từng nguồn chậm hơn đường nhận của máy tải, ví dụ Wi-Fi hoặc máy bận. Trên LAN dây, một nguồn có thể đã dùng hết băng thông của máy nhận. Khi đó lợi ích còn lại là chịu lỗi. Nói thẳng điều này, kèm điều kiện đo.
+
+**Truyền tệp có đa luồng không? Những luồng nào?**
+Có, ở cả hai phía. Khi được hỏi, mở đúng tệp và chỉ vào chỗ tạo luồng.
+
+| Phía | Luồng | Việc | Chỗ trong mã |
+|---|---|---|---|
+| Tải | Một luồng cho mỗi nguồn | Chọn mảnh, tải, kiểm tra hash, ghi đĩa, lặp lại | `Download.hire()`, `Worker.run()` |
+| Tải | Một luồng giám sát cho mỗi lượt tải | Mỗi 2 giây mở kết nối tới nguồn mới hoặc nguồn quay lại | `Download.launch()`, `supervise()` |
+| Gửi | Một luồng chờ kết nối | Nhận kết nối mới | `PeerServer.acceptLoop()` |
+| Gửi | Một luồng ảo cho mỗi kết nối | Trả lời yêu cầu của một máy | `PeerServer.serve()` |
+| Phát hiện máy | Hai luồng | Một luồng gửi `HELLO`, một luồng nhận | `Discovery.helloLoop()`, `receiveLoop()` |
+
+Tải từ 3 máy thì có 3 luồng nhận dữ liệu cùng lúc. Bằng chứng: tải 100 MB, mỗi nguồn giới hạn 5000 KB/s, đo trên cùng một máy, mất 20,5 giây với 1 nguồn, 10,3 giây với 2 nguồn và 7,0 giây với 3 nguồn. Khi demo, chỉ vào các ô ba màu hiện xen kẽ trên bản đồ mảnh.
 
 ## TV1: phát hiện máy và giao diện (`Discovery`, `App`, `MainWindow`, `PeerList`, `PieceMap`, `Theme`)
 
@@ -71,6 +84,12 @@ Khi đó nguồn chậm nhất quyết định thời gian, và một nguồn ch
 
 **Hai luồng có tải cùng một mảnh không?**
 Bình thường không: chọn mảnh và đánh dấu "đang tải" nằm trong cùng một khối `synchronized`. Ở cuối tệp thì cố ý cho tải trùng, tối đa 2 nơi, để một nguồn chậm không giữ chân cả tệp. Mảnh tới sau bị bỏ và không được đếm.
+
+**Chỉ một máy có tệp thì có mấy luồng tải?**
+Một luồng nhận dữ liệu. Chương trình mở một kết nối cho mỗi nguồn, không mở nhiều kết nối tới cùng một máy. Trong LAN, một kết nối TCP thường đã dùng được hết băng thông, nên mở thêm ít có lợi. Đây là lập luận thiết kế, nhóm chưa đo để so sánh. Có thêm máy có tệp thì số luồng tự tăng.
+
+**Một nguồn chậm có làm các luồng khác phải đợi không?**
+Không. Luồng chờ mạng không giữ khóa, nên các luồng khác vẫn chọn và tải mảnh bình thường.
 
 **Vì sao chọn mảnh hiếm nhất?**
 Nếu chỉ một máy có mảnh đó và nó sắp tắt, lấy sớm thì không mất. Bằng nhau thì chọn ngẫu nhiên để hai máy cùng tải có mảnh khác nhau mà đổi.
