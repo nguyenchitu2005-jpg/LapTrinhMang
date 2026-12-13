@@ -14,7 +14,7 @@ Dùng cho hai việc: nghiệm thu trên 4 máy thật và tập demo trước k
 3. Ghi lại hash của tệp gốc: `Get-FileHash phim.mp4`.
 4. Trên A, B, C chạy có giới hạn tốc độ, để lượt tải đủ dài (khoảng 70 giây) và thấy rõ phần góp của từng nguồn:
    ```
-   java -Dlanshare.uploadKBps=5000 -jar lanshare.jar
+   java "-Dlanshare.uploadKBps=5000" -jar lanshare.jar
    ```
 5. Trên D: `java -jar lanshare.jar`.
 6. Chọn ngày thử tại đúng phòng bảo vệ. Nếu Wi-Fi ở đó không cho các máy thấy nhau, dùng router riêng hoặc điểm phát di động.

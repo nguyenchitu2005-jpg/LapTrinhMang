@@ -22,14 +22,13 @@ mvn package
 java -jar target/lanshare.jar
 ```
 
-Dữ liệu nằm ở `LanShare` trong thư mục người dùng. Muốn thử nhiều peer trên một máy thì mở mỗi cửa sổ với một thư mục riêng:
+Dữ liệu nằm ở `LanShare` trong thư mục người dùng. Muốn thử nhiều peer trên một máy thì mở mỗi cửa sổ với một thư mục riêng. Lệnh PowerShell sau mở 4 cửa sổ, mỗi cửa sổ gửi tối đa 3000 KB/s để kịp nhìn:
 
-```
-java -jar target/lanshare.jar peerA
-java -jar target/lanshare.jar peerB
+```powershell
+foreach ($p in "A","B","C","D") { Start-Process javaw "-Dlanshare.uploadKBps=3000 -jar target\lanshare.jar `"$HOME\LanShareThu\$p`"" }
 ```
 
-Thêm `-Dlanshare.uploadKBps=5000` trước `-jar` để giới hạn tốc độ gửi.
+Trong PowerShell, khi gõ trực tiếp thì phải để tham số này trong ngoặc kép: `java "-Dlanshare.uploadKBps=5000" -jar target/lanshare.jar`.
 
 **Mọi máy cùng LAN đều xem và tải được tệp bạn chia sẻ.**
 
